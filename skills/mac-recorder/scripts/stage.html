@@ -1,0 +1,93 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; will-change: transform; }
+  #wall {
+    position: absolute; inset: -40px;
+    background:
+      radial-gradient(42% 55% at 12% 18%, #c7b8ff 0%, transparent 70%),
+      radial-gradient(40% 50% at 88% 12%, #a9c8ff 0%, transparent 70%),
+      radial-gradient(45% 55% at 78% 92%, #f3b4f0 0%, transparent 70%),
+      radial-gradient(40% 50% at 18% 90%, #b4bdfd 0%, transparent 70%),
+      linear-gradient(135deg, #e8e6ff 0%, #f2e9ff 50%, #e6f0ff 100%);
+  }
+  #win {
+    position: absolute; left: 224px; top: 62px; width: 1472px; height: 956px;
+    border-radius: 13px; overflow: hidden; background: #fff;
+    box-shadow: 0 50px 100px -24px rgba(30, 20, 80, 0.45), 0 18px 36px -18px rgba(30, 20, 80, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.1);
+  }
+  #bar {
+    position: relative; height: 36px; background: linear-gradient(#f7f7f8, #efeff1);
+    border-bottom: 1px solid #dcdce0; box-sizing: border-box;
+    font: 500 12.5px -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; color: #3c3c43;
+  }
+  .light { position: absolute; top: 12px; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,.18); }
+  #url {
+    position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+    width: 420px; height: 24px; border-radius: 7px; background: #e4e4e8;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  #url svg { width: 10px; height: 10px; opacity: .55; }
+  #content { position: absolute; left: 0; top: 36px; width: 1472px; height: 920px; display: block; }
+  #cursor { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; }
+  #cursor svg { position: absolute; filter: drop-shadow(0 1.5px 2px rgba(0,0,0,.35)); transform-origin: 0 0; }
+  #ripple {
+    position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+    background: rgba(99, 72, 255, .22); border: 2px solid rgba(99, 72, 255, .55); opacity: 0; z-index: 4;
+  }
+  #fade { position: absolute; inset: 0; background: #0b0b10; opacity: 0; z-index: 9; }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="wall"></div>
+    <div id="win">
+      <div id="bar">
+        <span class="light" style="left:14px;background:#ff5f57"></span>
+        <span class="light" style="left:34px;background:#febc2e"></span>
+        <span class="light" style="left:54px;background:#28c840"></span>
+        <div id="url">
+          <svg viewBox="0 0 10 12"><path d="M2 5V3.5a3 3 0 016 0V5h.5A1.5 1.5 0 0110 6.5v4A1.5 1.5 0 018.5 12h-7A1.5 1.5 0 010 10.5v-4A1.5 1.5 0 011.5 5H2zm1.5 0h3V3.5a1.5 1.5 0 00-3 0V5z" fill="#000"/></svg>
+          <span id="urltext"></span>
+        </div>
+      </div>
+      <img id="content" />
+    </div>
+    <div id="ripple"></div>
+    <div id="cursor">
+      <svg id="arrow" width="26" height="38" viewBox="0 0 17 25" style="left:-3px;top:-2px">
+        <path d="M1.5 1.2v19.6l4.7-4.6 2.9 6.9 3.3-1.4-2.9-6.8h6.6z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+      <svg id="hand" width="30" height="32" viewBox="0 0 24 26" style="left:-10px;top:-2px;display:none">
+        <path d="M8.2 1.6c1 0 1.8.8 1.8 1.8v6.5l.6-.1c.9-.2 1.8.3 2.1 1.1.9-.3 1.9.2 2.2 1 .9-.2 1.8.3 2 1.2l.9 3.6c.6 2.4.1 4.9-1.4 6.8l-.8 1H7.4l-3.9-5.8c-.5-.8-.9-1.6-1.1-2.5l-.3-1.2c-.2-.9.4-1.8 1.3-2 .8-.1 1.6.3 1.9 1l.9 1.7V3.4c0-1 .8-1.8 2-1.8z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M10.6 14v4.2M13.3 14.2v4M16 14.8v3.4" stroke="#000" stroke-width="1" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div id="fade"></div>
+  </div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let lastSrc = "";
+  window.update = async (s) => {
+    $("stage").style.transform = `translate(960px,540px) scale(${s.cam.s}) translate(${-s.cam.x}px,${-s.cam.y}px)`;
+    $("urltext").textContent = s.host + (s.url === "/" ? "" : s.url);
+    const c = $("cursor");
+    c.style.transform = `translate(${s.cx}px,${s.cy}px) scale(${s.cscale})`;
+    $("arrow").style.display = s.kind === "pointer" ? "none" : "";
+    $("hand").style.display = s.kind === "pointer" ? "" : "none";
+    const r = $("ripple");
+    r.style.opacity = s.ripple ? s.ripple.o : 0;
+    if (s.ripple) r.style.transform = `translate(${s.ripple.x}px,${s.ripple.y}px) scale(${s.ripple.s})`;
+    $("fade").style.opacity = s.fade;
+    if (s.src !== lastSrc) {
+      const img = $("content");
+      img.src = s.src; lastSrc = s.src;
+      await img.decode();
+    }
+  };
+</script>
+</body>
+</html>
